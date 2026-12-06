@@ -1,0 +1,7 @@
+scénario                        statut    durée  but d'observation
+------------------------------------------------------------------------------------------------
+8. station inconnue             404         103 ms  refus 404 propagé depuis parc (station_introuvable)
+9a. ouverture (préparation)     201         373 ms  ouvre une location sur ST-COMEDIE pour préparer 9c
+9b. restitution nominale        200          84 ms  clôture la location (remet le vélo sur ST-COMEDIE)
+9c. double restitution          409           7 ms  refus 409 arrêté dans locations sans appeler parc
+10. rapport inconnu             404           5 ms  refus 404 rapide sans appel à parc (contraste Q1)

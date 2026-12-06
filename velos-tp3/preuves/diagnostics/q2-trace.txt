@@ -1,0 +1,14 @@
+
+trace ad102ca978f03d82304f28d9f1670295   8 span(s)
+--------------------------------------------------------------------------------------------
+POST /locations                                  13.3 ms  100 %  ####################  locations  ERREUR
+  location.ouverture                             11.1 ms   83 %  #################...  locations  ERREUR
+    POST                                          4.8 ms   37 %  #######.............  locations  ERREUR
+      POST /stations/{code}/retrait               3.5 ms   26 %  #####...............  parc  ERREUR
+        StationJpa.findById                       1.2 ms    9 %  ##..................  parc
+          Session.find hai913i.tp3.parc.depo      0.6 ms    4 %  #...................  parc
+            SELECT parc.station                   0.2 ms    1 %  #...................  parc
+          Transaction.commit                      0.1 ms    1 %  #...................  parc
+--------------------------------------------------------------------------------------------
+services traverses : parc, locations
+tracers : io.opentelemetry.spring-data-1.8 | io.opentelemetry.tomcat-10.0 | io.opentelemetry.hibernate-6.0 | io.opentelemetry.jdbc | io.opentelemetry.java-http-client | hai913i.tp3.locations
