@@ -26,6 +26,6 @@ public class ConfigurationCors implements WebMvcConfigurer {
         registre.addMapping("/**")
                 .allowedOrigins(origineFrontale)
                 .allowedMethods("GET", "POST")
-                .allowedHeaders("Content-Type");
+                .allowedHeaders("Content-Type", "traceparent", "tracestate");
     }
 }
