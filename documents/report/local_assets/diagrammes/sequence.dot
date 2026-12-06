@@ -1,0 +1,106 @@
+digraph SequenceRestitution {
+    rankdir=TB;
+    fontname="Sans";
+    nodesep=0.85;
+    ranksep=0.38;
+    splines=true;
+    node [fontname="Sans", fontsize=10];
+    edge [fontname="Sans", fontsize=9, color="#334155"];
+
+    /* En-têtes des participants */
+    node [shape=box, style="rounded,filled"];
+    h_fe   [fillcolor="#EFF6FF", color="#2563EB", label="frontend\n(ParcStore :4200)"];
+    h_loc  [fillcolor="#FFF7ED", color="#EA580C", label="locations\n(ServiceLocations :8080)"];
+    h_dbl  [shape=cylinder, fillcolor="#FEFCE8", color="#CA8A04", label="H2 locations"];
+    h_parc [fillcolor="#F5F3FF", color="#7C3AED", label="parc\n(ServiceParc :8081)"];
+    h_dbp  [shape=cylinder, fillcolor="#FEFCE8", color="#CA8A04", label="H2 parc"];
+
+    { rank=same; h_fe; h_loc; h_dbl; h_parc; h_dbp; }
+    h_fe -> h_loc -> h_dbl -> h_parc -> h_dbp [style=invis];
+
+    /* Points sur les lignes de vie (10 étapes) */
+    node [shape=point, width=0.06, height=0.06, color="#64748B", label=""];
+    s1_fe; s1_loc; s1_dbl; s1_parc; s1_dbp;
+    s2_fe; s2_loc; s2_dbl; s2_parc; s2_dbp;
+    s3_fe; s3_loc; s3_dbl; s3_parc; s3_dbp;
+    s4_fe; s4_loc; s4_dbl; s4_parc; s4_dbp;
+    s5_fe; s5_loc; s5_dbl; s5_parc; s5_dbp;
+    s6_fe; s6_loc; s6_dbl; s6_parc; s6_dbp;
+    s7_fe; s7_loc; s7_dbl; s7_parc; s7_dbp;
+    s8_fe; s8_loc; s8_dbl; s8_parc; s8_dbp;
+    s9_fe; s9_loc; s9_dbl; s9_parc; s9_dbp;
+    s10_fe; s10_loc; s10_dbl; s10_parc; s10_dbp;
+
+    /* Pieds de page */
+    node [shape=box, style="rounded,filled", width=0.9, height=0.3];
+    f_fe   [fillcolor="#EFF6FF", color="#2563EB", label="frontend"];
+    f_loc  [fillcolor="#FFF7ED", color="#EA580C", label="locations"];
+    f_dbl  [shape=cylinder, fillcolor="#FEFCE8", color="#CA8A04", label="H2 locations"];
+    f_parc [fillcolor="#F5F3FF", color="#7C3AED", label="parc"];
+    f_dbp  [shape=cylinder, fillcolor="#FEFCE8", color="#CA8A04", label="H2 parc"];
+
+    { rank=same; f_fe; f_loc; f_dbl; f_parc; f_dbp; }
+    f_fe -> f_loc -> f_dbl -> f_parc -> f_dbp [style=invis];
+
+    /* Lignes de vie verticales */
+    edge [dir=none, style=dashed, color="#94A3B8", weight=100];
+    h_fe   -> s1_fe   -> s2_fe   -> s3_fe   -> s4_fe   -> s5_fe   -> s6_fe   -> s7_fe   -> s8_fe   -> s9_fe   -> s10_fe   -> f_fe;
+    h_loc  -> s1_loc  -> s2_loc  -> s3_loc  -> s4_loc  -> s5_loc  -> s6_loc  -> s7_loc  -> s8_loc  -> s9_loc  -> s10_loc  -> f_loc;
+    h_dbl  -> s1_dbl  -> s2_dbl  -> s3_dbl  -> s4_dbl  -> s5_dbl  -> s6_dbl  -> s7_dbl  -> s8_dbl  -> s9_dbl  -> s10_dbl  -> f_dbl;
+    h_parc -> s1_parc -> s2_parc -> s3_parc -> s4_parc -> s5_parc -> s6_parc -> s7_parc -> s8_parc -> s9_parc -> s10_parc -> f_parc;
+    h_dbp  -> s1_dbp  -> s2_dbp  -> s3_dbp  -> s4_dbp  -> s5_dbp  -> s6_dbp  -> s7_dbp  -> s8_dbp  -> s9_dbp  -> s10_dbp  -> f_dbp;
+
+    /* Messages étape par étape */
+    edge [dir=forward, style=solid, color="#1E293B", weight=1];
+
+    /* 1. Clic utilisateur -> locations */
+    { rank=same; s1_fe; s1_loc; s1_dbl; s1_parc; s1_dbp; }
+    s1_fe -> s1_loc [color="#2563EB", label=" 1. POST /locations/{ref}/restitution\n[ui.location.restituer + traceparent]"];
+    s1_loc -> s1_dbl -> s1_parc -> s1_dbp [style=invis];
+
+    /* 2-3. Lecture location en cours */
+    { rank=same; s2_fe; s2_loc; s2_dbl; s2_parc; s2_dbp; }
+    s2_fe -> s2_loc [style=invis];
+    s2_loc -> s2_dbl [label=" 2. SELECT locations.location"];
+    s2_dbl -> s2_parc -> s2_dbp [style=invis];
+
+    { rank=same; s3_fe; s3_loc; s3_dbl; s3_parc; s3_dbp; }
+    s3_fe -> s3_loc [style=invis];
+    s3_loc -> s3_dbl [dir=back, style=dashed, label=" 3. Location EN_COURS"];
+    s3_dbl -> s3_parc -> s3_dbp [style=invis];
+
+    /* 4. Appel inter-services locations -> parc */
+    { rank=same; s4_fe; s4_loc; s4_dbl; s4_parc; s4_dbp; }
+    s4_fe -> s4_loc -> s4_dbl -> s4_parc -> s4_dbp [style=invis];
+    s4_loc -> s4_parc [color="#DC2626", penwidth=1.5, label=" 4. POST /stations/{code}/depot (traceparent)"];
+
+    /* 5-6. Dépôt du vélo dans parc */
+    { rank=same; s5_fe; s5_loc; s5_dbl; s5_parc; s5_dbp; }
+    s5_fe -> s5_loc -> s5_dbl -> s5_parc [style=invis];
+    s5_parc -> s5_dbp [label=" 5. SELECT station/velo + UPDATE parc.velo"];
+
+    { rank=same; s6_fe; s6_loc; s6_dbl; s6_parc; s6_dbp; }
+    s6_fe -> s6_loc -> s6_dbl -> s6_parc [style=invis];
+    s6_parc -> s6_dbp [dir=back, style=dashed, label=" 6. Vélo déposé (DISPONIBLE)"];
+
+    /* 7. Retour parc -> locations */
+    { rank=same; s7_fe; s7_loc; s7_dbl; s7_parc; s7_dbp; }
+    s7_fe -> s7_loc -> s7_dbl -> s7_parc -> s7_dbp [style=invis];
+    s7_loc -> s7_parc [dir=back, style=dashed, color="#7C3AED", label=" 7. 200 OK"];
+
+    /* 8-9. Calcul tarif, clôture et journalisation dans locations */
+    { rank=same; s8_fe; s8_loc; s8_dbl; s8_parc; s8_dbp; }
+    s8_fe -> s8_loc [style=invis];
+    s8_loc -> s8_dbl [label=" 8. UPDATE locations.location\n(CLOTUREE, durée, montant)"];
+    s8_dbl -> s8_parc -> s8_dbp [style=invis];
+
+    { rank=same; s9_fe; s9_loc; s9_dbl; s9_parc; s9_dbp; }
+    s9_fe -> s9_loc [style=invis];
+    s9_loc -> s9_dbl [dir=back, style=dashed, label=" 9. Commit + log JSON\n(location.cloturee)"];
+    s9_dbl -> s9_parc -> s9_dbp [style=invis];
+
+    /* 10. Retour final au navigateur */
+    { rank=same; s10_fe; s10_loc; s10_dbl; s10_parc; s10_dbp; }
+    s10_fe -> s10_loc [dir=back, style=dashed, color="#2563EB", label=" 10. 200 OK + log console\n(ui.location.cloturee + trace_id)"];
+    s10_loc -> s10_dbl -> s10_parc -> s10_dbp [style=invis];
+}

@@ -1,0 +1,329 @@
+\documentclass{Templates/customArticle}
+
+\usepackage{array}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    {\LARGE\textbf{HAI913I\\Evolution et restructuration des logiciels}\par}
+    \vspace{1cm}
+    {\LARGE\textbf{TP3 - Observabilité}\par}
+    \vspace{1cm}
+    {\Large\textbf{Nathan Boureux - M2 GL}\par}
+    \vspace{0.1cm}
+    {\large{N° étudiant : 22206444}\par}
+    \vfill
+    {\large{Enseignant responsable : Bachar Rima\\Année universitaire 2026–2027}\par}
+    \vspace{0.5cm}
+    \includegraphics[width=0.2\textwidth]{assets/UM.png}
+    \includegraphics[width=0.2\textwidth]{assets/fds.png}
+\end{titlepage}
+
+\tableofcontents
+\thispagestyle{empty}
+\clearpage
+\pagenumbering{arabic}
+
+\section{Architecture du système fourni}
+
+\insertcustomimage{local_assets/diagrammes/architecture.png}{.7\textwidth}{}
+
+\section{Objectifs d’observation} \label{a1}
+
+\begin{center}
+\begin{tabular}{|p{2cm}|p{13cm}|}
+\hline
+objectif & Q1 (Lenteur : bords HTTP et SQL) \\
+\hline
+où & LocationsController, ParcController, ClientParcHttp, LocationDepotJpa, ParcDepotJpa (bords HTTP, client sortant et accès JDBC, sans logique métier)\\
+\hline
+quoi & requêtes HTTP entrantes et sortantes, codes de statut, durées et requêtes SQL H2\\
+\hline
+comment & trace automatique\\
+\hline
+risque & fuite d'en-têtes sensibles\\
+\hline
+note & déjà fourni par l'agent (ne pas réémettre)\\
+\hline
+\end{tabular}
+
+\begin{tabular}{|p{2cm}|p{13cm}|}
+\hline
+objectif & Q1 (Lenteur : traitement interne du rapport)\\
+\hline
+où & ServiceParc et ServiceLocations\\
+\hline
+quoi & span rapport.consolidation (côté parc) et rapport.exploitation (côté locations), avec un attribut borné\\
+\hline
+comment & Span manuel\\
+\hline
+risque & beaucoup de possibilités du nom du span si on ne met pas la variable dans les attributs\\
+\hline
+\end{tabular}
+
+\begin{tabular}{|p{2cm}|p{13cm}|}
+\hline
+objectif & Q1 / Q2 / Q3 (Point de départ navigateur)\\
+\hline
+où & frontend/src/app/parc/parc-store.ts\\
+\hline
+quoi & spans d'action utilisateur (ui.location.ouvrir, ui.location.restituer, ui.rapport.consulter)\\
+\hline
+comment & span manuel navigateur\\
+\hline
+risque & fuite des identifiants saisis dans le formulaire, boucle de traces\\
+\hline
+\end{tabular}
+
+\begin{tabular}{|p{2cm}|p{13cm}|}
+\hline
+objectif & Q2 (Échec d'une location : étape et cause)\\
+\hline
+où & ServiceLocations, Abonnes et ClientParcHttp (dans locations), ServiceParc\\
+\hline
+quoi & span explicite location.ouverture (statut en erreur) + événement structuré location.refusee avec location.etape, location.motif et station.code\\
+\hline
+comment & span manuel explicite + journal structuré SLF4J : niveau WARN pour un refus métier et niveau ERROR lors d'une iterruption de traitement\\
+\hline
+risque & fuite du mot de passe ou de l'e-mail complet lors d'un AbonneRefuse\\
+\hline
+\end{tabular}
+
+\begin{tabular}{|p{2cm}|p{13cm}|}
+\hline
+objectif & Q3 (Volume, stations et montants)\\
+\hline
+où & ServiceLocations\\
+\hline
+quoi & événements structurés location.ouverte et location.cloturee avec champs location.station\_depart, location.montant\_eur, location.duree\_min, abonne.domaine\\
+\hline
+comment & journal structuré SLF4J de niveau INFO\\
+\hline
+risque & l'adresse e-mail complète est interdite, seul abonne.domaine est conservé\\
+\hline
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Ce que nous n'observons pas}
+
+Les classes LocationsController, ParcController, GestionErreurs, LocationDepotJpa, ParcDepotJpa car elles n'exécutent aucune règle métier et l'agent OpenTelemetry trace déjà automatiquement les requêtes HTTP entrantes, les statuts renvoyés et les requêtes SQL H2.
+
+Les objets complets DemandeLocation, DemandeRestitution, Location, Abonnes car les passer directement à SLF4J déclenche leur toString() complet, ce qui risque d'exposer le mot de passe ou l'e-mail complet de l'abonné.
+
+Le mot de passe, les en-têtes Authorization et l'adresse électronique complète car ils sont strictement interdits, seul le domaine de l'adresse (abonne.domaine) suffit pour situer les abonnés sans identifier une personne.
+
+\section{Réponses}
+
+\subsection{Partie A}
+
+\subsubsection{A0}
+
+\insertimage{local_assets/a0.png}{Tous les tests passent, les scénarios s'effectuent}
+
+\subsubsection{A1}
+
+Voir \ref{a1}
+
+\subsubsection{A2}
+
+Les événements apparaissent dans le terminal, mais les détails sont contenus dans les fichiers .log dans le doccier journaux
+
+\insertimage{local_assets/a2-1.png}{On fait passer les tests pour déclencher des logs}
+
+\insertimage{local_assets/a2-2.png}{Coté locations, on peut voir les événements location.refusee, location.echec\_parc, un est un warning, l'autre une erreur}
+
+\insertimage{local_assets/a2-3.png}{Coté parc, on voit également les événements dans le terminal}
+
+\insertimage{local_assets/a2-4.png}{Un extrait de locations.log, ou l'on remarque chaque événement, avec ses arguments détaillés comme le motif, la référence, la station de départ ou de retour}
+
+\insertimage{local_assets/a2-5.png}{Un extrait de parc.log, ici aussi on remarque les détails des événements : parc.etape, parc.motif, etc}
+
+\subsubsection{A3}
+
+\insertimage{local_assets/a3.png}{}
+
+Dans la journalisation des locations, on observe "domaine\_seul=1", car lors de l'ouverture d'une location (\texttt{location.ouverte}), \texttt{abonne.domaine} est affiché, il permet d'identifier l'origine des usagers sans divulguer d'infos personnelle et sans perdre complètement l'information d'origine.
+
+\subsection{Partie B}
+
+\subsubsection{B1}
+
+\insertimage{local_assets/b1-1.png}{Jaeger connaît les deux services, parc et locations}
+
+\insertimage{local_assets/b1-2.png}{Le détail d'un scénario, avec tous les spans émis}
+
+\insertimage{local_assets/b1-3.png}{Le même scénario, trace récupérée avec le script lire-trace}
+
+\insertimage{local_assets/b1-4.png}{La sentinelle vérifie maintenant les données de Jaeger, aucun problème}
+
+\begin{center}
+\begin{tabular}{|p{1.5cm}|p{7cm}|p{7cm}|}
+\hline
+Question & Ce que l'instrumentation automatique permet déjà & Ce qu'elle ne permet pas\\
+\hline
+Q1 & Mesurer la durée totale de la requête, voir que locations appelle parc en HTTP et constater que le temps est consommé dans parc. & Savoir quelle opération interne de ServiceParc consomme le temps entre la lecture SQL et la réponse HTTP\\
+\hline
+Q2 & Voir le code statut HTTP renvoyé et identifier si l'appel sortant vers parc a échoué. & Distinguer la règle métier ou l'étape exacte qui a provoqué le refus\\
+\hline
+Q3 & Compter le volume d'appels techniques sur une route HTTP donnée & Connaître les concepts métier : savoir s'il s'agit bien d'une location ouverte/clôturée, la station de départ, la durée ou le montant facturé\\
+\hline
+\end{tabular}
+\end{center}
+
+\subsubsection{B2}
+
+Les spans des scénarios 2, 3, 4, 5 et 7 sont ajoutés manuellement, celui du scénario 7 est ajouté avec l'annotation \texttt{@WithSpan}
+
+\insertimage{local_assets/b2-scenario2.png}{Scenario 2 : on voit bien location.ouverture avec les arguments fournis}
+
+\insertimage{local_assets/b2-scenario3.png}{Scenario 3 : l'erreur est bien aucun vélo dispo}
+
+\insertimage{local_assets/b2-scenario4.png}{Scenario 4 : l'erreur est bien station hors service}
+
+\insertimage{local_assets/b2-scenario5.png}{Scenario 5 : l'erreur est bien abonné refusé}
+
+\insertimage{local_assets/b2-scenario6.png}{Scenario 6 : ici avec l'annotation \texttt{@WithSpan('rapport.consolidation')}, il apparit bien et c'est bien lui qui prend le plus de temps}
+
+\insertimage{local_assets/b2-scenario7.png}{Scenario 7 : on voit bien location.cloture avec les arguments fournis}
+
+\insertimage{local_assets/b2-angular.png}{Coté frontend, on voit bien les erreurs loggées dans la console, avec leurs détails}
+
+\subsubsection{B3}
+
+\insertimage{local_assets/b3-1.png}{On voit le header "traceparent", qui a été rajouté dans le code pour être accepté}
+
+\insertimage{local_assets/b3-2.png}{Jaeger connaît maintenant trois services, le frontend a été rajouté}
+
+\insertimage{local_assets/b3-3.png}{La trace complète, commençant au niveau du frontend avec un geste client, passant par les deux services locations et parc}
+
+\insertimage{local_assets/b3-4.png}{La même trace, vue depuis Jaeger}
+
+\subsubsection{B4}
+
+On déclenche une erreur en essayant de louer un vélo sur une station indisponible.
+
+\insertimage{local_assets/b4-1.png}{L'erreur apparait coté navigateur, avec le \texttt{trace\_id} a20fda3ccabb52379b9280d3f01baa8b}
+
+\insertimage{local_assets/b4-2.png}{On recherche le meme \texttt{trace\_id} dans les logs, on le trouve, avec le bon message "station hors service" et avec le \texttt{span\_id} correspondant au span manuel "location.ouverture" (voir image suivante)}
+
+\insertimage{local_assets/b4-3.png}{Le \texttt{span\_id} est bien le même (au milieu à droite)}
+
+\subsection{Partie C}
+
+Tous les documents de preuves sont dans le dossier "preuves" de l'archive.
+
+\subsubsection{C1}
+
+\begin{center}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3cm}|>{\raggedright\arraybackslash}p{6cm}|>{\raggedright\arraybackslash}p{6cm}|}
+\hline
+Scénario ajouté & But d'observation écrit & Signaux et preuves attendus \\
+\hline
+Station inconnue à l'ouverture &
+Distinguer un code \texttt{404} propagé depuis \texttt{parc} d'un refus local, et compléter la couverture des quatre refus métier du socle fonctionnel. &
+\textbf{Journaux :} \texttt{parc.station\_introuvable} (\texttt{WARN} dans \texttt{parc.log}) + \texttt{location.refusee} (\texttt{WARN}, \texttt{motif=station\_inconnue} dans \texttt{locations.log}). \par\vspace{0.5em}
+\textbf{Trace :} appel HTTP vers \texttt{parc} puis span \texttt{location.ouverture} marqué \texttt{ERROR}.\\
+\hline
+Double restitution d'une location clôturée &
+Montrer qu'une restitution refusée par \texttt{locations} s'arrête avant tout appel réseau vers \texttt{parc} &
+\textbf{Journaux :} \texttt{location.refusee} (\texttt{WARN}, \texttt{etape=restitution}, \texttt{motif=location\_deja\_cloturee} dans \texttt{locations.log}), aucune ligne dans \texttt{parc.log}. \par\vspace{0.5em}
+\textbf{Trace :} span \texttt{location.cloture} en \texttt{ERROR} après \texttt{LocationJpa.findById}, sans aucun span enfant côté \texttt{parc}.\\
+\hline
+Rapport sur une référence inexistante &
+Contraster avec la lenteur du scénario 6 en vérifiant que la recherche SQL négative coupe le traitement avant l'appel à \texttt{parc}. &
+\textbf{Trace :} trace courte (quelques ms) limitée au service \texttt{locations} (\texttt{LocationJpa.findById}), sans appel HTTP sortant ni span \texttt{rapport.consolidation} dans \texttt{parc}.\\
+\hline
+\end{tabular}
+\end{center}
+
+\insertimage{local_assets/c1.png}{Le script Javascript des scénarios supplémentaires s'exécute correctement et donne les bons résultats}
+
+\subsubsection{C2}
+
+\noindent\textbf{Q1}
+
+\insertimage{local_assets/c2-1.png}{Scénario 6, 18 spans, durée totale 613,2 ms}
+
+La base de données n'est pas en cause, l'ensemble des quatre requêtes SELECT cumule 2,2 ms. Le réseau entre les deux services est négligeable, l'écart entre le span client GET côté locations (522,3 ms) et le span serveur \texttt{GET /stations/{code}/indice-rotation} côté parc (520,1 ms) n'est que de 2,2 ms.
+
+Le goulot d'étranglement se situe dans la couche métier de parc : 85\% du temps total est passé dans l'appel vers parc, et le span manuel \texttt{rapport.consolidation} (506,2 ms, dont 501,8 ms hors requêtes Spring Data/JDBC) absorbe à lui seul 82\% de la durée de la requête initiale.
+
+L'instrumentation automatique seule permettait d'écarter les requêtes SQL et le réseau, et montrait que 520,1 ms étaient consommées dans parc sur \\\texttt{GET /stations/{code}/indice-rotation} en dehors des 4,4 ms d'accès aux données.
+
+Mais elle ne pouvait pas montrer l'intervalle vide de plus de 500 ms entre la couche web Tomcat et les dépôts Spring Data de parc. L'ajout du span manuel \texttt{@WithSpan("rapport} \texttt{.consolidation")} sur \texttt{ServiceParc.indiceRotation} a permis de nommer l'opération métier et la couche applicative exactes responsables de la latence.
+
+\noindent\textbf{Q2}
+
+Scénario 4 : station hors service, 8 spans, durée totale : 13,3 ms.
+
+\insertimage{local_assets/c2-2.png}{La vérification de l'abonné réussit en début de traitement dans location.ouverture. L'erreur survient à l'étape retrait\_velo}
+
+\insertimage{local_assets/c2-3.png}{Le span\_id du message d'erreur (image suivante) est bien celui de location.ouverture, comme on le voit ici}
+
+\insertimage{local_assets/c2-4.png}{Toujours avec le même trace\_id, on remarque que l'erreur vient bien de station\_hors\_service}
+
+Le service responsable de l'échec est parc. Le service locations n'est pas en défaut : il intercepte l'indisponibilité renvoyée par parc, journalise location.echec\_parc avec le motif à l'étape retrait\_velo, puis marque le span location.ouverture en ERREUR avant de relayer le statut au client.
+
+\noindent\textbf{Q3}
+
+\insertimage{local_assets/c2-5.png}{On a bien 1 location réellement ouverte}
+
+La télémétrie permet d'avoir :
+
+\begin{itemize}
+	\item Le nombre exact de locations réellement ouvertes (et non de tentatives) : filtrer sur l'événement location.ouverte (niveau INFO) ou sur les spans location.ouverture sans erreur exclut automatiquement les refus (401, 409, 404, 503), ce qu'un simple comptage des requêtes POST /locations par l'agent ne permettait pas.\\
+	
+	\item La répartition par station de départ et de retour : chaque événement location.ouverte porte le champ typé location.station\_depart, location.velo et abonne.domaine, et location.cloturee porte en plus location.station\_retour.\\
+	
+	\item Les durées et montants facturés : l'événement location.cloturee et le span location.cloture exposent location.duree\_min et location.montant\_eur, reliés à la location par location.reference et à sa trace par trace\_id / span\_id.
+\end{itemize}
+
+Mais elle ne permet pas :
+
+\begin{itemize}
+	\item D'identifier quel individu précis a loué un vélo : le courriel complet, le mot de passe et tout jeton sont volontairement écartés dès ServiceLocations pour respecter la règle de confidentialité.\\
+
+	\item D'obtenir des données en temps réel sans post-traitement, cela nécessiterait d'analyser/agréger les lignes du fichier .log a posteriori.\\
+
+	\item De connaître le montant en cours d'une location non clôturée : la facturation n'est calculée par Tarif qu'au moment de la restitution ; tant que location.cloturee n'a pas été émis, aucun signal ne porte de coût estimé.\\
+
+	\item D'avoir un historique persistant entre deux redémarrages (côté traces) : sauf export conservé sur disque, Jaeger et les bases H2 en mémoire repartent de zéro à chaque relance de la pile.\\
+\end{itemize}
+
+\subsubsection{C3}
+
+Après l'instrumentation, tout fonctionne correctement.
+
+\insertimage{local_assets/c3-1.png}{Le service parc passe bien les tests}
+
+\insertimage{local_assets/c3-2.png}{Le service locations passe bien les tests}
+
+\insertimage{local_assets/c3-3.png}{Le frontend passe bien les tests}
+
+\insertimage{local_assets/c3-4.png}{Les contrôles fonctionnels passent, les scénarios originaux et supplémentaires sont exécutés et la sentinelle ne détecte aucune fuite}
+
+\section{Diagrammes}
+
+\insertimage{local_assets/diagrammes/sequence.png}{Séquence d'un scénario}
+
+\insertimage{local_assets/diagrammes/trace.png}{}
+
+\insertimage{local_assets/diagrammes/telemetry.png}{Chaine de télémétrie}
+
+
+\section{Utilisation de l'IA et difficultés}
+
+Gemini 4 Hydrogen a été utilisé principalement pour des explications plus précises sur le fonctionnement et pour la mise en place des différents outils de ce tp (Opentelemetry, SLF4J, Jaeger), car j'ai eu des difficultés pour comprendre non seulement comment chaque outil fonctionne mais surtout où ajouter quoi. Les diagrammes ont également été générés à l'aide de gemini.
+
+\section{Conclusion}
+
+Ce tp m'a permis de comprendre concrètement ce qu'est une application observable, et comment l'instrumenter pour comprendre ce qu'il se passe et quels sont les causes des erreurs. J'ai pu apprendre à ajouter des spans aux bons endroits, pour ne pas dédoubler le travail effectué par l'instrumentation automatique, et à utiliser des journaux comme sources d'informations. 
+
+Note : Après cette découvert de Jaeger, c'est un outil que je réutiliserai dans le futur. Très pratique et assez simple à utiliser.
+
+\section{Source}
+
+\noindent{Dépot : \url{https://github.com/NathanBrx/TP_oservabilite}}
+
+\end{document}

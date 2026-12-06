@@ -1,0 +1,57 @@
+digraph ArchitectureSystemeFourni {
+    rankdir=TB;
+    fontname="Sans";
+    node [shape=box, style="rounded,filled", fillcolor="#F8FAFC", color="#475569", fontname="Sans", fontsize=11];
+    edge [fontname="Sans", fontsize=10, color="#334155"];
+
+    subgraph cluster_frontend {
+        label="Processus 1 : frontend\n(Angular 21 — :4200)";
+        style="rounded,filled";
+        fillcolor="#EFF6FF";
+        color="#2563EB";
+
+        ui     [label="Couche Présentation\n(Composants UI)"];
+        store  [label="Couche Application\n(ParcStore)"];
+        models [label="Modèles & Erreurs\n(parc-models / parc-errors)"];
+        api    [label="Couche Client HTTP\n(ParcApi / HttpClient)"];
+
+        ui -> store -> models -> api;
+    }
+
+    subgraph cluster_locations {
+        label="Processus 2 : locations\n(Spring Boot 4.1.1 — :8080)";
+        style="rounded,filled";
+        fillcolor="#FFF7ED";
+        color="#EA580C";
+
+        loc_web  [label="Couche Web & CORS\n(Contrôleurs REST / ConfigurationCors)"];
+        loc_svc  [label="Couche Service Métier\n(ServiceLocations, Tarif)"];
+        loc_port [label="Port Sortant & Adaptateur\n(ParcDistant / ClientParcHttp)"];
+        loc_repo [label="Couche Accès aux Données\n(LocationJpa / Spring Data / Hibernate)"];
+
+        loc_web -> loc_svc;
+        loc_svc -> loc_port;
+        loc_svc -> loc_repo;
+    }
+
+    subgraph cluster_parc {
+        label="Processus 3 : parc\n(Spring Boot 4.1.1 — :8081)";
+        style="rounded,filled";
+        fillcolor="#F5F3FF";
+        color="#7C3AED";
+
+        parc_web  [label="Couche Web\n(Contrôleurs REST)"];
+        parc_svc  [label="Couche Service Métier\n(ServiceParc : retrait, dépôt, indiceRotation)"];
+        parc_repo [label="Couche Accès aux Données\n(StationJpa, VeloJpa / Spring Data / Hibernate)"];
+
+        parc_web -> parc_svc -> parc_repo;
+    }
+
+    h2_loc  [shape=cylinder, fillcolor="#FEFCE8", color="#CA8A04", label="Base H2 en mémoire\n(locations.location)"];
+    h2_parc [shape=cylinder, fillcolor="#FEFCE8", color="#CA8A04", label="Base H2 en mémoire\n(parc.station, parc.velo)"];
+
+    api -> loc_web      [label="HTTP / JSON\n(:4200 -> :8080)"];
+    loc_port -> parc_web [label="HTTP / JSON\n(java-http-client -> :8081)"];
+    loc_repo -> h2_loc  [label="JDBC"];
+    parc_repo -> h2_parc [label="JDBC"];
+}

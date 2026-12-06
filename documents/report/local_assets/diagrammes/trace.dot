@@ -1,0 +1,52 @@
+digraph ArbreCausaliteTraceQ1 {
+    rankdir=TB;
+    fontname="Sans";
+    nodesep=0.25;
+    ranksep=0.45;
+    node [shape=box, style="rounded,filled", fontname="Sans", fontsize=10];
+    edge [fontname="Sans", fontsize=9, color="#475569"];
+
+    labelloc="t";
+    label="Arbre de causalité — TraceId : 92af11e859713d9da69165217dcba044 (18 spans, 613.2 ms)";
+
+    /* Spans du service locations */
+    node [fillcolor="#FFF7ED", color="#EA580C"];
+    s01 [label="GET /locations/{reference}/rapport\n[locations | tomcat-10.0]\n613.2 ms (100 %)"];
+    s02 [label="LocationJpa.findById\n[locations | spring-data-1.8]\n5.6 ms (1 %)"];
+    s03 [label="Session.find (LocationEntite)\n[locations | hibernate-6.0]\n2.6 ms (0 %)"];
+    s04 [fillcolor="#FEFCE8", color="#CA8A04", label="SELECT locations.location\n[locations | jdbc]\n0.2 ms (0 %)"];
+    s05 [label="Transaction.commit\n[locations | hibernate-6.0]\n0.2 ms (0 %)"];
+    s06 [label="GET (ClientParcHttp)\n[locations | java-http-client]\n522.3 ms (85 %)"];
+    s16 [label="LocationJpa.countByCodeDepart\n[locations | spring-data-1.8]\n76.1 ms (12 %)"];
+    s17 [label="SELECT (LocationEntite)\n[locations | spring-data-1.8]\n8.6 ms (1 %)"];
+    s18 [fillcolor="#FEFCE8", color="#CA8A04", label="SELECT locations.location\n[locations | jdbc]\n1.7 ms (0 %)"];
+
+    /* Spans du service parc */
+    node [fillcolor="#F5F3FF", color="#7C3AED"];
+    s07 [label="GET /stations/{code}/indice-rotation\n[parc | tomcat-10.0]\n520.1 ms (85 %)"];
+    s08 [fillcolor="#FEE2E2", color="#DC2626", penwidth=2.0, label="rapport.consolidation (span manuel @WithSpan)\n[parc | annotations-1.16]\n506.2 ms (83 % — goulet d'étranglement)"];
+    s09 [label="StationJpa.findById\n[parc | spring-data-1.8]\n1.1 ms (0 %)"];
+    s10 [label="Session.find (StationEntite)\n[parc | hibernate-6.0]\n0.6 ms (0 %)"];
+    s11 [fillcolor="#FEFCE8", color="#CA8A04", label="SELECT parc.station\n[parc | jdbc]\n0.1 ms (0 %)"];
+    s12 [label="Transaction.commit\n[parc | hibernate-6.0]\n0.1 ms (0 %)"];
+    s13 [label="VeloJpa.findByCodeStationOrderBy...\n[parc | spring-data-1.8]\n3.3 ms (1 %)"];
+    s14 [label="SELECT (VeloEntite)\n[parc | spring-data-1.8]\n1.7 ms (0 %)"];
+    s15 [fillcolor="#FEFCE8", color="#CA8A04", label="SELECT parc.velo\n[parc | jdbc]\n0.2 ms (0 %)"];
+
+    /* Relations parent -> enfant */
+    s01 -> s02;
+    s02 -> s03 -> s04;
+    s02 -> s05;
+
+    s01 -> s06;
+    s06 -> s07 [color="#DC2626", penwidth=2.0, label=" propagation W3C traceparent"];
+    s07 -> s08;
+
+    s08 -> s09;
+    s09 -> s10 -> s11;
+    s09 -> s12;
+
+    s08 -> s13 -> s14 -> s15;
+
+    s01 -> s16 -> s17 -> s18;
+}
