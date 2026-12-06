@@ -2,6 +2,9 @@ package hai913i.tp3.parc.service;
 
 import java.util.List;
 
+import io.opentelemetry.instrumentation.annotations.WithSpan;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +26,8 @@ public class ServiceParc {
     private final ParcDepot depot;
     private final int consolidationMs;
 
+    private static final Logger log = LoggerFactory.getLogger(ServiceParc.class);
+
     ServiceParc(ParcDepot depot, @Value("${parc.consolidation-ms:500}") int consolidationMs) {
         this.depot = depot;
         this.consolidationMs = consolidationMs;
@@ -33,7 +38,13 @@ public class ServiceParc {
     }
 
     public Station station(String code) {
-        return depot.parCode(code).orElseThrow(() -> new StationIntrouvable(code));
+        return depot.parCode(code).orElseThrow(() -> {
+            log.atWarn()
+                    .setMessage("parc.station_introuvable")
+                    .addKeyValue("parc.station", code)
+                    .log();
+            return new StationIntrouvable(code);
+        });
     }
 
     public int disponibles(String code) {
@@ -51,11 +62,25 @@ public class ServiceParc {
     public Velo retirer(String code) {
         Station station = station(code);
         if (station.horsService()) {
+            log.atWarn()
+                    .setMessage("parc.refus_mouvement")
+                    .addKeyValue("parc.etape", "retrait")
+                    .addKeyValue("parc.motif", "station_hors_service")
+                    .addKeyValue("parc.station", code)
+                    .log();
             throw new StationIndisponible(code);
         }
         Velo velo = depot.premierDisponible(code)
-                .orElseThrow(() -> new MouvementImpossible(
-                        "aucun vélo disponible à la station " + code));
+                .orElseThrow(() -> {
+                    log.atWarn()
+                            .setMessage("parc.refus_mouvement")
+                            .addKeyValue("parc.etape", "retrait")
+                            .addKeyValue("parc.motif", "aucun_velo_disponible")
+                            .addKeyValue("parc.station", code)
+                            .log();
+                    return new MouvementImpossible(
+                            "aucun vélo disponible à la station " + code);
+                });
         depot.retirer(velo.identifiant());
         return new Velo(velo.identifiant(), null, EtatVelo.EN_COURSE);
     }
@@ -72,14 +97,44 @@ public class ServiceParc {
     public Velo deposer(String code, String identifiant) {
         Station station = station(code);
         if (station.horsService()) {
+            log.atWarn()
+                    .setMessage("parc.refus_mouvement")
+                    .addKeyValue("parc.etape", "depot")
+                    .addKeyValue("parc.motif", "station_hors_service")
+                    .addKeyValue("parc.station", code)
+                    .addKeyValue("parc.velo", identifiant)
+                    .log();
             throw new StationIndisponible(code);
         }
         Velo velo = depot.velo(identifiant)
-                .orElseThrow(() -> new MouvementImpossible("vélo inconnu : " + identifiant));
+                .orElseThrow(() -> {
+                    log.atWarn()
+                            .setMessage("parc.refus_mouvement")
+                            .addKeyValue("parc.etape", "depot")
+                            .addKeyValue("parc.motif", "velo_inconnu")
+                            .addKeyValue("parc.station", code)
+                            .addKeyValue("parc.velo", identifiant)
+                            .log();
+                    return new MouvementImpossible("vélo inconnu : " + identifiant);
+                });
         if (velo.etat() != EtatVelo.EN_COURSE) {
+            log.atWarn()
+                    .setMessage("parc.refus_mouvement")
+                    .addKeyValue("parc.etape", "depot")
+                    .addKeyValue("parc.motif", "velo_pas_en_course")
+                    .addKeyValue("parc.station", code)
+                    .addKeyValue("parc.velo", identifiant)
+                    .log();
             throw new MouvementImpossible("le vélo " + identifiant + " n'est pas en course");
         }
         if (depot.presents(code) >= station.capacite()) {
+            log.atWarn()
+                    .setMessage("parc.refus_mouvement")
+                    .addKeyValue("parc.etape", "depot")
+                    .addKeyValue("parc.motif", "station_pleine")
+                    .addKeyValue("parc.station", code)
+                    .addKeyValue("parc.velo", identifiant)
+                    .log();
             throw new MouvementImpossible("toutes les bornes de " + code + " sont occupées");
         }
         depot.deposer(identifiant, code);
@@ -96,6 +151,7 @@ public class ServiceParc {
      *
      * @throws StationIntrouvable le code ne correspond à aucune station
      */
+    @WithSpan("rapport.consolidation")
     public int indiceRotation(String code) {
         Station station = station(code);
         List<Velo> velos = depot.velosDe(station.code());
